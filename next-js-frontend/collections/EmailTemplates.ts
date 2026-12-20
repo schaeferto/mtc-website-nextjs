@@ -30,11 +30,13 @@ export const EmailTemplates: CollectionConfig = {
     {
       name: 'subject',
       type: 'text',
+      localized: true,
       required: true,
     },
     {
       name: 'html',
       type: 'code',
+      localized: true,
       required: true,
       admin: {
         language: 'html',

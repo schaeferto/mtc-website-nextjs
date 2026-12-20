@@ -32,6 +32,9 @@ Server components and API routes use the Payload Local API (`getPayload({ config
 3. Backend fetches email template via Payload based on training type + location
 4. Sends confirmation via Resend API + admin notification
 
+### i18n (DE/EN)
+next-intl with `localePrefix: "as-needed"`: German at `/`, English at `/en`. Pages live in `app/(frontend)/[locale]/`; `proxy.ts` handles locale routing and skips `/admin`, `/api`. UI strings are in `messages/{de,en}.json`; use `Link`/`useRouter` from `@/i18n/navigation`. Payload `localization` (de default, en, fallback on) covers News (header, content), LeagueSeasons (heading, caption) and EmailTemplates (subject, html). The trial-training API receives the user's `locale` and sends the matching email template.
+
 ### Date Handling
 - Payload stores dates as ISO 8601 UTC strings
 - League event dates are formatted for display using `Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin' })`

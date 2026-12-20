@@ -2,8 +2,10 @@ import type { CollectionConfig } from 'payload';
 import { revalidatePath } from 'next/cache';
 
 const revalidateNews = () => {
-  revalidatePath('/');
-  revalidatePath('/news');
+  for (const prefix of ['', '/en']) {
+    revalidatePath(`${prefix}/`);
+    revalidatePath(`${prefix}/news`);
+  }
 };
 
 export const News: CollectionConfig = {
@@ -23,11 +25,13 @@ export const News: CollectionConfig = {
     {
       name: 'header',
       type: 'text',
+      localized: true,
       required: true,
     },
     {
       name: 'content',
       type: 'richText',
+      localized: true,
       label: 'Content',
     },
     {

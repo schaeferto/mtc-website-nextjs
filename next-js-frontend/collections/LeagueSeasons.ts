@@ -23,6 +23,7 @@ export const LeagueSeasons: CollectionConfig = {
     {
       name: 'heading',
       type: 'text',
+      localized: true,
       required: true,
       admin: {
         description: 'Heading shown on the /league page for this season, e.g. "Saison 2025 – drei Teams am Start".',
@@ -31,6 +32,7 @@ export const LeagueSeasons: CollectionConfig = {
     {
       name: 'caption',
       type: 'textarea',
+      localized: true,
       admin: {
         description: 'Optional text shown below the season heading on the /league page.',
       },
