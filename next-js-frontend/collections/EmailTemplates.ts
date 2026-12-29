@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload';
+import { adminOnly } from '../lib/access';
 
 export const EmailTemplates: CollectionConfig = {
   slug: 'email-templates',
@@ -6,7 +7,7 @@ export const EmailTemplates: CollectionConfig = {
     useAsTitle: 'name',
   },
   access: {
-    read: () => true,
+    read: adminOnly,
   },
   fields: [
     {

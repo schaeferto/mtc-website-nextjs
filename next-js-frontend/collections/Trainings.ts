@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload';
+import { publicWhere } from '../lib/access';
 
 export const Trainings: CollectionConfig = {
   slug: 'trainings',
@@ -7,7 +8,7 @@ export const Trainings: CollectionConfig = {
     defaultColumns: ['date', 'discipline', 'location', 'isDisabled'],
   },
   access: {
-    read: () => true,
+    read: publicWhere({ isDisabled: { not_equals: true } }),
   },
   fields: [
     {

@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload';
 import { revalidatePath } from 'next/cache';
+import { publicWhere } from '../lib/access';
 
 const revalidateNews = () => {
   revalidatePath('/');
@@ -13,7 +14,7 @@ export const News: CollectionConfig = {
     defaultColumns: ['header', 'date', 'releaseDate', 'published'],
   },
   access: {
-    read: () => true,
+    read: publicWhere({ published: { equals: true } }),
   },
   hooks: {
     afterChange: [revalidateNews],

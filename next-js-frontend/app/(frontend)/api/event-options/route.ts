@@ -18,6 +18,7 @@ export async function GET() {
         },
         sort: "date",
         depth: 2,
+        overrideAccess: false, // public response: must not include email templates
         limit: 6,
       }),
       payload.find({
@@ -29,6 +30,7 @@ export async function GET() {
         },
         sort: "date",
         depth: 2,
+        overrideAccess: false, // public response: must not include email templates
         limit: 3,
       }),
     ]);
