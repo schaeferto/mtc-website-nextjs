@@ -70,13 +70,17 @@ function policy(name: string, value: string): Policy {
 /** Munich wall-clock time to a UTC ISO string, respecting summer time. */
 function berlinToUtc(y: number, m: number, d: number, h: number, min: number): string {
   const wall = Date.UTC(y, m - 1, d, h, min);
-  const name = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Europe/Berlin",
-    timeZoneName: "longOffset",
-  }).formatToParts(new Date(wall)).find((p) => p.type === "timeZoneName")?.value;
-  const hours = Number(name?.match(/GMT([+-]\d{2})/)?.[1]);
-  if (!Number.isFinite(hours)) throw new Error(`no Berlin offset for ${y}-${m}-${d}`);
-  return new Date(wall - hours * 3_600_000).toISOString();
+  const offsetMs = (instant: number) => {
+    const name = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Europe/Berlin",
+      timeZoneName: "longOffset",
+    }).formatToParts(new Date(instant)).find((p) => p.type === "timeZoneName")?.value;
+    const hours = Number(name?.match(/GMT([+-]\d{2})/)?.[1]);
+    if (!Number.isFinite(hours)) throw new Error(`no Berlin offset for ${y}-${m}-${d}`);
+    return hours * 3_600_000;
+  };
+  // The second pass corrects times close to a summer/winter time switch.
+  return new Date(wall - offsetMs(wall - offsetMs(wall))).toISOString();
 }
 
 function parseSheet(data: unknown[][]): { rows: Row[]; errors: string[] } {
@@ -172,9 +176,11 @@ console.log(`Sheet "${sheets[0].sheet}": ${rows.length} valid rows, ${errors.len
 errors.forEach((e) => console.log(`  ✗ ${e}`));
 
 const locations = await fetchAll<LocationDoc>("locations");
-const existing = new Set(
-  (await fetchAll<TrainingDoc>("trainings")).map((t) => `${new Date(t.date).toISOString()}|${t.location}`),
-);
+const trainings = await fetchAll<TrainingDoc>("trainings");
+const existing = new Set(trainings.map((t) => `${new Date(t.date).toISOString()}|${t.location}`));
+const berlinDay = (iso: string) =>
+  new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+const existingDays = new Set(trainings.map((t) => `${berlinDay(t.date)}|${t.location}`));
 
 const create: (Row & { locationId: number; isDisabled: boolean })[] = [];
 const missing = new Map<string, Row[]>();
@@ -198,6 +204,9 @@ for (const r of create)
   console.log(`  + ${r.local}  ${r.date}  ${r.discipline.padEnd(9)} ${r.location} → location ${r.locationId}${r.isDisabled ? "  [disabled]" : ""}`);
 console.log(`Skipped by comment: ${skipped}`);
 console.log(`Already in Payload: ${present}`);
+for (const r of create)
+  if (existingDays.has(`${berlinDay(r.date)}|${r.locationId}`))
+    console.log(`⚠ ${r.local} ${r.location}: Payload already has a training that day at another time`);
 for (const [name, list] of missing)
   console.log(`⚠ Location "${name}" does not exist in Payload: ${list.length} rows cannot be imported`);
 
@@ -216,14 +225,19 @@ const { token } = await api<{ token: string }>("/users/login", {
 });
 
 let created = 0;
-for (const r of create) {
-  await api("/trainings", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `JWT ${token}` },
-    body: JSON.stringify({
-      date: r.date, discipline: r.discipline, location: r.locationId, isDisabled: r.isDisabled,
-    }),
-  });
-  created++;
+try {
+  for (const r of create) {
+    await api("/trainings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `JWT ${token}` },
+      body: JSON.stringify({
+        date: r.date, discipline: r.discipline, location: r.locationId, isDisabled: r.isDisabled,
+      }),
+    });
+    created++;
+  }
+} catch (err) {
+  console.error(err instanceof Error ? err.message : err);
+  fail(`stopped after ${created} of ${create.length} trainings; run the same command again to add the rest`);
 }
 console.log(`\nCreated ${created} trainings.`);
