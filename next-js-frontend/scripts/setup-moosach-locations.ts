@@ -3,12 +3,13 @@
  *   1. rename location "Moosach" to "Moosach - Templestraße"
  *   2. create the confirmation e-mail template for Gerastraße
  *   3. create location "Moosach - Gerastraße" (image is added later in the admin)
+ *   4. rename both Moosach e-mail templates and add the street to the Templestraße subject
  *
  * Dry run (default):  pnpm setup:moosach
  * Write:              PAYLOAD_EMAIL=... PAYLOAD_PASSWORD=... pnpm setup:moosach --apply
  * Other target:       --url <base>
  *
- * Safe to run again: steps that are already done are skipped, existing texts are not overwritten.
+ * Safe to run again: steps that are already done are skipped, existing mail bodies are not touched.
  */
 
 import { parseArgs } from "node:util";
@@ -24,7 +25,7 @@ const base = opts.url.replace(/\/$/, "");
 const RENAME = { slug: "moosach-swim", from: "Moosach", to: "Moosach - Templestraße" };
 
 const TEMPLATE = {
-  name: "swimming_moosachgerastrasse_trial_registration_confirmation",
+  name: "swimming_moosach_gerastrasse_trial_registration_confirmation",
   type: "applicant_confirmation",
   subject: "Probetraining zum Schwimmen in Moosach (Gerastraße)",
   html: `<h1>Hi {{name}},</h1>
@@ -38,13 +39,23 @@ Hiermit bestätige ich deine Anmeldung zum Probetraining fürs <strong>{{event}}
 <p>Viele Grüße,<br/>dein MTC Team</p>`,
 };
 
+/** Existing templates to patch. Locations reference templates by id, so a rename keeps every link. */
+const TEMPLATE_PATCHES: { from: string; to: string; subject?: string }[] = [
+  { from: "swimming_moosachgerastrasse_trial_registration_confirmation", to: TEMPLATE.name },
+  {
+    from: "swimming_moosach_trial_registration_confirmation",
+    to: "swimming_moosach_templestrasse_trial_registration_confirmation",
+    subject: "Probetraining zum Schwimmen in Moosach (Templestraße)",
+  },
+];
+
 const LOCATION = {
   name: "Moosach - Gerastraße",
   slug: "moosach-gerastrasse-swim",
   address: "Gerastraße 6, 80993 München-Moosach",
 };
 
-interface Doc { id: number; name: string; slug?: string }
+interface Doc { id: number; name: string; slug?: string; subject?: string }
 let token = "";
 
 async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -71,7 +82,19 @@ if (!old || ![RENAME.from, RENAME.to].includes(old.name)) {
   console.error(`Error: location ${RENAME.slug} not found or has an unexpected name (${old?.name})`);
   process.exit(1);
 }
-const template = templates.find((t) => t.name === TEMPLATE.name);
+const patches = TEMPLATE_PATCHES.map((patch) => {
+  const found = templates.filter((t) => t.name === patch.from || t.name === patch.to);
+  if (found.length > 1) {
+    console.error(`Error: both "${patch.from}" and "${patch.to}" exist, please remove one in the admin`);
+    process.exit(1);
+  }
+  const doc = found[0];
+  const data: { name?: string; subject?: string } = {};
+  if (doc && doc.name !== patch.to) data.name = patch.to;
+  if (doc && patch.subject && doc.subject !== patch.subject) data.subject = patch.subject;
+  return { ...patch, doc, data };
+});
+const template = patches.find((p) => p.to === TEMPLATE.name)?.doc;
 const location = locations.find((l) => l.name === LOCATION.name);
 
 const step = (done: boolean, text: string) => console.log(`${done ? "✓ already done:" : "+"} ${text}`);
@@ -79,6 +102,14 @@ step(old.name === RENAME.to, `rename location ${old.id} "${RENAME.from}" to "${R
 step(!!template, `create e-mail template "${TEMPLATE.name}"`);
 if (!template) console.log(`\n  Subject: ${TEMPLATE.subject}\n${TEMPLATE.html.replace(/^/gm, "  ")}\n`);
 step(!!location, `create location "${LOCATION.name}", ${LOCATION.address} (without image)`);
+for (const { doc, data, from, to } of patches) {
+  if (!doc) {
+    if (to !== TEMPLATE.name) console.log(`⚠ e-mail template "${from}" not found, nothing to rename`);
+    continue;
+  }
+  step(!data.name, `rename e-mail template ${doc.id} to "${to}"`);
+  if (data.subject) console.log(`+ change its subject "${doc.subject}" to "${data.subject}"`);
+}
 
 if (opts.apply) {
   const { PAYLOAD_EMAIL: email, PAYLOAD_PASSWORD: password } = process.env;
@@ -89,6 +120,8 @@ if (opts.apply) {
   token = (await api<{ token: string }>("POST", "/users/login", { email, password })).token;
 
   if (old.name !== RENAME.to) await api("PATCH", `/locations/${old.id}`, { name: RENAME.to });
+  for (const { doc, data } of patches)
+    if (doc && Object.keys(data).length) await api("PATCH", `/email-templates/${doc.id}`, data);
   const templateId =
     template?.id ?? (await api<{ doc: Doc }>("POST", "/email-templates", TEMPLATE)).doc.id;
   if (!location) await api("POST", "/locations", { ...LOCATION, confirmationTemplate: templateId });
