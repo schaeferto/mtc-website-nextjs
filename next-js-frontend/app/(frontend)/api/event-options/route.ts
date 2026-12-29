@@ -1,5 +1,6 @@
-import { getPayload } from "payload";
+import { getPayload, type Where } from "payload";
 import config from "@payload-config";
+import { getFullTrainingIds } from "@/lib/registrations";
 
 export const dynamic = "force-dynamic";
 
@@ -7,6 +8,8 @@ export async function GET() {
   try {
     const payload = await getPayload({ config });
     const start = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const fullIds = await getFullTrainingIds(payload, start);
+    const notFull: Where = fullIds.length > 0 ? { id: { not_in: fullIds } } : {};
 
     const [swimming, running] = await Promise.all([
       payload.find({
@@ -15,6 +18,7 @@ export async function GET() {
           discipline: { equals: "Schwimmen" },
           isDisabled: { not_equals: true },
           date: { greater_than_equal: start },
+          ...notFull,
         },
         sort: "date",
         depth: 2,
@@ -27,6 +31,7 @@ export async function GET() {
           discipline: { equals: "Laufen" },
           isDisabled: { not_equals: true },
           date: { greater_than_equal: start },
+          ...notFull,
         },
         sort: "date",
         depth: 2,

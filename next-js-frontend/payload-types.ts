@@ -241,9 +241,13 @@ export interface Training {
    */
   isDisabled?: boolean | null;
   /**
-   * Optional maximum number of participants.
+   * Maximum number of trial registrations. Leave empty for the default of 3.
    */
   capacity?: number | null;
+  /**
+   * Counts up with every registration through the website. Lower it by hand when someone cancels, so the spot becomes available again.
+   */
+  registrationCount?: number | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -615,6 +619,7 @@ export interface TrainingsSelect<T extends boolean = true> {
   location?: T;
   isDisabled?: T;
   capacity?: T;
+  registrationCount?: T;
   updatedAt?: T;
   createdAt?: T;
 }

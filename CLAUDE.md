@@ -42,7 +42,7 @@ Server components and API routes use the Payload Local API (`getPayload({ config
 - **LeagueMedia** — league team photos, stored in R2 under `league/` prefix
 - **Locations** — training locations with address, image, and email template reference
 - **EmailTemplates** — transactional email templates with `{{variable}}` placeholders
-- **Trainings** — training sessions (date, discipline, location, capacity)
+- **Trainings** — training sessions (date, discipline, location, capacity, registrationCount). Trial registrations are capped at `capacity`, or 3 if empty; see `lib/registrations.ts`
 - **LeagueSeasons** — season with year, heading, caption, published flag; join → LeagueTeams
 - **LeagueTeams** — team per season with image, overallPlacement; join → LeagueEvents
 - **LeagueEvents** — individual race events with date, type, place, participants array

@@ -1,6 +1,7 @@
 import { getPayload } from "payload";
 import config from "@payload-config";
 import { Resend } from "resend";
+import { releaseSpot, reserveSpot } from "@/lib/registrations";
 import type { EmailTemplate, Location } from "@/payload-types";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
@@ -74,20 +75,40 @@ export async function POST(req: Request) {
       addresse: data.eventAddress,
     };
 
-    await Promise.all([
-      resend.emails.send({
+    if (!(await reserveSpot(payload, training.id))) {
+      return Response.json(
+        { error: "Dieser Termin ist leider ausgebucht. Bitte wähle einen anderen Termin." },
+        { status: 409 },
+      );
+    }
+
+    // Resend reports most failures as `error` instead of throwing.
+    try {
+      const { error } = await resend.emails.send({
         from: fromEmail,
         to: data.email,
         subject: applicantTemplate.subject,
         html: renderTemplate(applicantTemplate.html, sharedVars),
-      }),
-      resend.emails.send({
+      });
+      if (error) throw new Error(`Confirmation email failed: ${error.message}`);
+    } catch (err) {
+      await releaseSpot(payload, training.id);
+      throw err;
+    }
+
+    // The applicant is confirmed at this point, so a failure here must not
+    // free the spot or ask them to register again.
+    try {
+      const { error } = await resend.emails.send({
         from: fromEmail,
         to: adminEmail,
         subject: renderTemplate(adminTemplate.subject, { ...sharedVars, email: data.email }),
         html: renderTemplate(adminTemplate.html, { ...sharedVars, email: data.email }),
-      }),
-    ]);
+      });
+      if (error) throw new Error(error.message);
+    } catch (err) {
+      console.error(`Admin notification failed for training ${training.id}:`, err);
+    }
 
     return Response.json({ success: true });
   } catch (err) {

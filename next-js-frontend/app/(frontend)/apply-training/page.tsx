@@ -210,6 +210,13 @@ export default function ApplyTrainingPage() {
 
       if (response.ok) {
         setSubmitted(true);
+      } else if (response.status === 409) {
+        // Fully booked in the meantime: back to step 1 with fresh dates
+        const errorData = await response.json();
+        setFormData((prev) => ({ ...prev, event: "", eventId: "" }));
+        setStep(1);
+        await fetchEvents();
+        setSubmissionError(errorData.error);
       } else {
         const errorData = await response.json();
         setSubmissionError(
