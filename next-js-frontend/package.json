@@ -10,6 +10,7 @@
     "start": "next start",
     "lint": "next lint",
     "import:trainings": "node scripts/import-trainings.ts",
+    "setup:moosach": "node scripts/setup-moosach-locations.ts",
     "test": "vitest",
     "payload": "PAYLOAD_CONFIG_PATH=payload.config.ts payload"
   },

@@ -34,7 +34,7 @@ interface Row {
 interface LocationDoc { id: number; name: string; slug: string }
 interface TrainingDoc { id: number; date: string; location: number }
 
-/** Names used in the Excel plan that differ from the location name in Payload. */
+/** Older Payload names for locations in the plan, used if the plan's name does not exist (yet). */
 const LOCATION_ALIASES: Record<string, string> = {
   "Moosach - Templestraße": "Moosach",
 };
@@ -184,8 +184,9 @@ let present = 0;
 for (const row of rows) {
   const action = policies[row.comment]!;
   if (action === "skip") { skipped++; continue; }
-  const name = LOCATION_ALIASES[row.location] ?? row.location;
-  const loc = locations.find((l) => l.name === name && l.slug.endsWith(SLUG_SUFFIX[row.discipline]!));
+  const byName = (name?: string) =>
+    locations.find((l) => l.name === name && l.slug.endsWith(SLUG_SUFFIX[row.discipline]!));
+  const loc = byName(row.location) ?? byName(LOCATION_ALIASES[row.location]);
   if (!loc) { missing.set(row.location, [...(missing.get(row.location) ?? []), row]); continue; }
   if (existing.has(`${row.date}|${loc.id}`)) { present++; continue; }
   create.push({ ...row, locationId: loc.id, isDisabled: action === "disabled" });
