@@ -9,8 +9,8 @@
  *
  * Options:
  *   --url <base>          Target site (default: https://munichtriathlonclub.de)
- *   --ferien <policy>     Rows with comment "Ferien": skip (default) | disabled | active
- *   --open <policy>       Rows with comment "open":   disabled (default) | skip | active
+ *   --ferien <policy>     Rows with comment "Ferien": disabled (default) | skip | active
+ *   --open <policy>       Rows with comment "open":   active (default) | disabled | skip
  *   --allow-missing       With --apply: import the rest although some locations are missing
  *
  * First sheet columns: Date ("January 5th 2027, 08:30 PM", Munich local time),
@@ -50,8 +50,8 @@ const { values: opts, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     url: { type: "string", default: "https://munichtriathlonclub.de" },
-    ferien: { type: "string", default: "skip" },
-    open: { type: "string", default: "disabled" },
+    ferien: { type: "string", default: "disabled" },
+    open: { type: "string", default: "active" },
     apply: { type: "boolean", default: false },
     "allow-missing": { type: "boolean", default: false },
   },
