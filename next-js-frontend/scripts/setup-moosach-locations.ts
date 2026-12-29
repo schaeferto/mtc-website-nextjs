@@ -5,8 +5,10 @@
  *   3. create location "Moosach - Gerastraße" (image is added later in the admin)
  *   4. rename both Moosach e-mail templates and add the street to the Templestraße subject
  *
+ * Needs an admin login in PAYLOAD_EMAIL and PAYLOAD_PASSWORD, also for the dry run.
+ *
  * Dry run (default):  pnpm setup:moosach
- * Write:              PAYLOAD_EMAIL=... PAYLOAD_PASSWORD=... pnpm setup:moosach --apply
+ * Write:              pnpm setup:moosach --apply
  * Other target:       --url <base>
  *
  * Safe to run again: steps that are already done are skipped, existing mail bodies are not touched.
@@ -74,6 +76,18 @@ const list = async (collection: string) =>
   (await api<{ docs: Doc[] }>("GET", `/${collection}?depth=0&limit=200`)).docs;
 
 console.log(`${opts.apply ? "APPLY" : "DRY RUN (nothing is written)"} → ${base}\n`);
+// Log in before reading: mail templates may be hidden from anonymous requests.
+const { PAYLOAD_EMAIL: email, PAYLOAD_PASSWORD: password } = process.env;
+if (!email || !password) {
+  console.error("Error: PAYLOAD_EMAIL and PAYLOAD_PASSWORD are required, also for a dry run");
+  process.exit(1);
+}
+token = (await api<{ token: string }>("POST", "/users/login", { email, password })).token;
+if (!token) {
+  console.error("Error: login returned no token");
+  process.exit(1);
+}
+
 const locations = await list("locations");
 const templates = await list("email-templates");
 
@@ -112,13 +126,6 @@ for (const { doc, data, from, to } of patches) {
 }
 
 if (opts.apply) {
-  const { PAYLOAD_EMAIL: email, PAYLOAD_PASSWORD: password } = process.env;
-  if (!email || !password) {
-    console.error("Error: --apply needs PAYLOAD_EMAIL and PAYLOAD_PASSWORD");
-    process.exit(1);
-  }
-  token = (await api<{ token: string }>("POST", "/users/login", { email, password })).token;
-
   if (old.name !== RENAME.to) await api("PATCH", `/locations/${old.id}`, { name: RENAME.to });
   for (const { doc, data } of patches)
     if (doc && Object.keys(data).length) await api("PATCH", `/email-templates/${doc.id}`, data);

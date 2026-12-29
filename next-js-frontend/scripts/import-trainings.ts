@@ -1,11 +1,10 @@
 /**
  * Import training dates from an Excel plan into Payload via its REST API.
  *
- * Dry run (default, read-only, no login needed):
- *   pnpm import:trainings <file.xlsx>
+ * Needs an admin login in PAYLOAD_EMAIL and PAYLOAD_PASSWORD, also for the dry run.
  *
- * Write:
- *   PAYLOAD_EMAIL=... PAYLOAD_PASSWORD=... pnpm import:trainings <file.xlsx> --apply
+ * Dry run (default, read-only):  pnpm import:trainings <file.xlsx>
+ * Write:                         pnpm import:trainings <file.xlsx> --apply
  *
  * Options:
  *   --url <base>          Target site (default: https://munichtriathlonclub.de)
@@ -141,9 +140,16 @@ function parseSheet(data: unknown[][]): { rows: Row[]; errors: string[] } {
 }
 
 const base = opts.url.replace(/\/$/, "");
+let token = "";
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${base}/api${path}`, init);
+  const res = await fetch(`${base}/api${path}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `JWT ${token}` } : {}),
+    },
+  });
   if (!res.ok) throw new Error(`${init?.method ?? "GET"} ${path}: ${res.status} ${(await res.text()).slice(0, 200)}`);
   return (await res.json()) as T;
 }
@@ -174,6 +180,16 @@ const { rows, errors } = parseSheet(sheets[0].data as unknown[][]);
 console.log(`${opts.apply ? "APPLY" : "DRY RUN (nothing is written)"} → ${base}`);
 console.log(`Sheet "${sheets[0].sheet}": ${rows.length} valid rows, ${errors.length} errors`);
 errors.forEach((e) => console.log(`  ✗ ${e}`));
+
+// Log in before reading: disabled trainings and mail templates may be hidden from anonymous requests,
+// and a training we cannot see would be created a second time.
+const { PAYLOAD_EMAIL: email, PAYLOAD_PASSWORD: password } = process.env;
+if (!email || !password) fail("PAYLOAD_EMAIL and PAYLOAD_PASSWORD are required, also for a dry run");
+token = (await api<{ token: string }>("/users/login", {
+  method: "POST",
+  body: JSON.stringify({ email, password }),
+})).token;
+if (!token) fail("login returned no token");
 
 const locations = await fetchAll<LocationDoc>("locations");
 const trainings = await fetchAll<TrainingDoc>("trainings");
@@ -215,21 +231,11 @@ if (errors.length) fail("fix the row errors first, nothing was written");
 if (missing.size && !opts["allow-missing"])
   fail("create the missing location(s) first or pass --allow-missing, nothing was written");
 
-const email = process.env.PAYLOAD_EMAIL;
-const password = process.env.PAYLOAD_PASSWORD;
-if (!email || !password) fail("--apply needs PAYLOAD_EMAIL and PAYLOAD_PASSWORD");
-const { token } = await api<{ token: string }>("/users/login", {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ email, password }),
-});
-
 let created = 0;
 try {
   for (const r of create) {
     await api("/trainings", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `JWT ${token}` },
       body: JSON.stringify({
         date: r.date, discipline: r.discipline, location: r.locationId, isDisabled: r.isDisabled,
       }),
