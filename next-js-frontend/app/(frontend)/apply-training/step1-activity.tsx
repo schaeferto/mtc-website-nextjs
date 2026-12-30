@@ -288,7 +288,7 @@ export default function Step1Activity({
                   disabled={event.isFull}
                 >
                   {event.date}
-                  {event.isFull ? " (voll)" : ""}
+                  {event.isFull ? " (ausgebucht)" : ""}
                 </option>
               ))}
             </select>
