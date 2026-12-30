@@ -11,9 +11,8 @@ export async function GET() {
     const start = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const fullIds = new Set(await getFullTrainingIds(payload, start));
 
-    // Returns the next `bookable` free trainings plus the full ones in between,
-    // so full dates stay visible without using up the slots of free ones.
-    const findOptions = async (discipline: Training["discipline"], bookable: number) => {
+    // Full trainings count towards the limit, the form shows them as disabled.
+    const findOptions = async (discipline: Training["discipline"], limit: number) => {
       const { docs } = await payload.find({
         collection: "trainings",
         where: {
@@ -24,18 +23,9 @@ export async function GET() {
         sort: "date",
         depth: 2,
         overrideAccess: false, // public response: must not include email templates
-        limit: bookable + fullIds.size,
+        limit,
       });
-
-      const options = [];
-      let free = 0;
-      for (const doc of docs) {
-        if (free === bookable) break;
-        const isFull = fullIds.has(doc.id);
-        if (!isFull) free++;
-        options.push({ ...doc, isFull });
-      }
-      return options;
+      return docs.map((doc) => ({ ...doc, isFull: fullIds.has(doc.id) }));
     };
 
     const [swimming, running] = await Promise.all([
