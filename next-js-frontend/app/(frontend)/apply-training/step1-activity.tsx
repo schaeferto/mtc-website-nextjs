@@ -13,6 +13,7 @@ export interface EventOption {
   id: number;
   date: string;
   discipline: "Schwimmen" | "Laufen";
+  isFull: boolean;
   location: {
     id: number;
     name: string;
@@ -281,8 +282,13 @@ export default function Step1Activity({
             >
               <option value="">Verfügbaren Termin auswählen...</option>
               {filteredEvents.map((event) => (
-                <option key={event.id} value={event.id.toString()}>
+                <option
+                  key={event.id}
+                  value={event.id.toString()}
+                  disabled={event.isFull}
+                >
                   {event.date}
+                  {event.isFull ? " (voll)" : ""}
                 </option>
               ))}
             </select>
