@@ -1,5 +1,7 @@
 import { getPayload } from "payload";
 import config from "@payload-config";
+import { getFullTrainingIds } from "@/lib/registrations";
+import type { Training } from "@/payload-types";
 
 export const dynamic = "force-dynamic";
 
@@ -7,35 +9,31 @@ export async function GET() {
   try {
     const payload = await getPayload({ config });
     const start = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const fullIds = new Set(await getFullTrainingIds(payload, start));
+
+    // Full trainings count towards the limit, the form shows them as disabled.
+    const findOptions = async (discipline: Training["discipline"], limit: number) => {
+      const { docs } = await payload.find({
+        collection: "trainings",
+        where: {
+          discipline: { equals: discipline },
+          isDisabled: { not_equals: true },
+          date: { greater_than_equal: start },
+        },
+        sort: "date",
+        depth: 2,
+        overrideAccess: false, // public response: must not include email templates
+        limit,
+      });
+      return docs.map((doc) => ({ ...doc, isFull: fullIds.has(doc.id) }));
+    };
 
     const [swimming, running] = await Promise.all([
-      payload.find({
-        collection: "trainings",
-        where: {
-          discipline: { equals: "Schwimmen" },
-          isDisabled: { not_equals: true },
-          date: { greater_than_equal: start },
-        },
-        sort: "date",
-        depth: 2,
-        overrideAccess: false, // public response: must not include email templates
-        limit: 6,
-      }),
-      payload.find({
-        collection: "trainings",
-        where: {
-          discipline: { equals: "Laufen" },
-          isDisabled: { not_equals: true },
-          date: { greater_than_equal: start },
-        },
-        sort: "date",
-        depth: 2,
-        overrideAccess: false, // public response: must not include email templates
-        limit: 3,
-      }),
+      findOptions("Schwimmen", 6),
+      findOptions("Laufen", 3),
     ]);
 
-    const docs = [...swimming.docs, ...running.docs].sort(
+    const docs = [...swimming, ...running].sort(
       (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
     );
 
